@@ -1,0 +1,38 @@
+# Phase 3 design
+
+Created 2026-11-18; verified 2026-11-23. Suppliers, purchase orders, partial receiving, bills, manual supplier payments and allocations. No POS, service management, supplier returns, tax/FX/landed cost engine or opening payable migration.
+
+## Precision and bill rounding
+- Reuse InventoryDecimal/Brick Math and decimal strings: quantities 6 places subject to base unit; ordinary/serial actual receipt unit costs 8 places; inventory values 8 places. Currency remains one currency/company, two-decimal bill/payment amounts, HALF_UP.
+- Purchase prices are agreed tax-exclusive prices, independent of explicit actual receipt costs. Never update product prices or old valuation from a bill.
+- An ordinary receipt line has one source-portion record that accepts arbitrary positive partial quantities at its unit precision; it does not require whole-line billing. Serial receipts expose one whole-unit portion per identity at its actual receipt cost. Partial bills reference portions with explicit quantities and matching costs; serial portions are whole units.
+- Billing rounding is cumulative per source receipt, not independently rounded per serial/portion. Sum eight-decimal cumulative billed values across all portions of that receipt; round that total to two decimals, then subtract active prior billed amounts. New bill lines are processed by ascending portion ID and receive each incremental currency difference. Thus full billing reconciles exactly to the receipt’s rounded total, including multiple half-cent portions. Voided lines release quantity/amount; later billing absorbs any residual. A negative currency line is rejected with instructions to void dependent bills and consolidate, rather than silently creating a credit note.
+- Bill/payable totals sum server-calculated two-decimal line amounts. Payments/allocations are independent two-decimal amounts. Gross unpaid bills and unallocated credits stay separate; no misleading net cash/stock/profit balance.
+
+## States and history
+- Supplier: company scoped, normalized unique code, retained/deactivated; no opening balance.
+- Order: editable versioned draft → confirmed → closed/cancelled. Confirmed commercial lines and supplier/location snapshots are immutable. Cancel only with no net receipts; closure needs a reason and stops future receiving. Received/remaining are computed from unreversed posted receipts, including after reversal of a closed order; closure is not silently reopened.
+- Receipt: existing StockDocument with kind purchase, explicit purchase-order/line links. Draft/review/post uses the existing InventoryService costing/movement/serial code. Never an adjustment alias. Posting creates no payment or bill.
+- Receipt reversal: existing compensating ledger workflow, checks later product/location/serial dependencies and active posted bill allocations first. Voiding bills (after reversing payment allocations) is required before reversing a billed receipt. Restores net received quantities atomically. Reusing a fully reversed receipt serial identity requires an explicit correction flag, receipts.reverse authority, and the same product/location; ordinary adjusted-out identities still require issue reversal. No second identity is created.
+- Bill: editable draft (optimistic edit token) → posted → voided, immutable financial/receipt allocation lines after posting. Invoice reference normalized and unique per company/supplier, including voided history. Posting changes payables only. Void needs a reason and no active payment allocations.
+- Payment: draft → posted → voided. Manual record only, never provider verified. Allocations and their reversals are append-preserving events; same company/supplier/branch/currency only. A payment can remain wholly/partly unallocated. Void requires zero active allocations.
+- Actor snapshots, dates, reasons, request keys and redacted audit metadata remain durable. No posted edit/delete routes.
+
+## Transactions and locks
+- Purchasing mutations take the existing exclusive company row lock, revalidate membership/current permissions, then supplier/order/stock document and product rows where applicable. Financial counters use the outer company row serialization rather than relying on independently locked sum queries. Coarse company serialization deliberately protects counters, first submissions and invoice uniqueness. It is compatible with Phase 2 shared company → stock document → ascending products → balance/serial locks.
+- Purchase stock posting/reversal takes exclusive company → supplier/order → stock document → ascending products → balances/serials. No shared-to-exclusive upgrade. Phase 2 operations retain their existing shared company lock. No external I/O inside transactions.
+- Unique constraints on normalized supplier codes/invoices and per-company request UUIDs, restrictive compound company foreign keys, nonnegative checks, immutable application models and atomic transactions complement locks. Cached received quantities reconcile with unreversed purchase ledger sources; billing/allocations are summed with BigDecimal, never SQLite float SUM.
+- Same request key and canonical payload returns the original result. Changed payload under an existing key fails. Repeated posting/void/reversal must not duplicate financial/stock effects.
+
+## Authorization and read boundaries
+- Platform status alone grants no tenant access. All documents require company membership, operation permissions and explicit branch access. Header branch selection filters lists/statements and constrains writes. Supplier profile is company-wide; financial history is branch scoped.
+- Separate supplier view/manage, purchase actions, receipt actions, bill actions, payment actions, allocations/reversals and report permissions. Owner full; Manager purchasing/receiving but no supplier financial permissions by default; Inventory Staff supplier/order lookup and receiving, not supplier financial access; Accountant supplier lookup, bills/payments/allocations/reports plus existing cost rights. Custom roles remain unchanged; delegability rules remain in force.
+- Agreed order prices require products.view_cost. Actual receipt costs require both products.view_cost and inventory.view_valuation. Bill/payment details and totals require their explicit financial view rights; bill creation/posting also requires actual-cost rights. Unauthorized values are absent from response DTOs, audit metadata and error text, not simply hidden by React.
+- Active supplier/branch/location/product checks apply at receipt posting. Historical visibility survives deactivation. Financial settlement/voiding remains possible for inactive suppliers. Branch statements never aggregate other allowed-but-unselected branches.
+
+## Verification plan
+Functional tests for lifecycle/isolation/redaction/precision/rounding/idempotency/rollback/reconciliation; independent-process disposable PostgreSQL races for over-receiving, over-billing, allocation overdraw and duplicate requests, with observed row-lock waits; desktop/mobile browser workflows using disposable fixtures. Application migrations/seeding remain pending operator activation.
+
+## Additional foundation protections
+- Currency freezes after an order or payment record exists, preserving one currency across stock and supplier financial history. Product type/base unit and unit precision freeze after confirmed purchasing history as well as posted stock. Referenced locations and suppliers are retained. Schema rollback refuses to discard purchasing history; production updates must use forward migrations.
+- Order receiving progress counts completed lines and shows quantities per line/unit; it does not add incompatible units into a fabricated physical quantity.
