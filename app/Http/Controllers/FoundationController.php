@@ -17,6 +17,7 @@ use App\Models\PosCart;
 use App\Models\PurchaseOrder;
 use App\Models\RegisterSession;
 use App\Models\SalesInvoice;
+use App\Models\ServiceJob;
 use App\Models\StockDocument;
 use App\Models\StockLocation;
 use App\Models\SupplierPayment;
@@ -153,6 +154,9 @@ class FoundationController extends Controller
             }
             if ($request->validated('currency') !== $this->context->company->currency && Schema::hasTable('sales_invoices') && (SalesInvoice::where('company_id', $this->context->id())->exists() || CustomerCollection::where('company_id', $this->context->id())->exists() || RegisterSession::where('company_id', $this->context->id())->exists())) {
                 throw ValidationException::withMessages(['currency' => 'Company currency cannot change after sales, collection or register history.']);
+            }
+            if ($request->validated('currency') !== $this->context->company->currency && Schema::hasTable('service_jobs') && ServiceJob::where('company_id', $this->context->id())->exists()) {
+                throw ValidationException::withMessages(['currency' => 'Currency cannot change after service job history.']);
             }
             $before = $this->context->company->only(array_keys($request->validated()));
             $this->context->company->update($request->validated());

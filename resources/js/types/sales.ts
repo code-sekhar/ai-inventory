@@ -17,6 +17,7 @@ export type SaleLine = {
     serials: { id: number; number: string }[];
 };
 export type SaleRecord = {
+    service_job_id?: number | null;
     id: number;
     code?: string;
     name?: string;

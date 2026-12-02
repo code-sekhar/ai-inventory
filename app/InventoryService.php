@@ -10,6 +10,8 @@ use App\Models\ProductSerial;
 use App\Models\SalesInvoice;
 use App\Models\SalesLine;
 use App\Models\SalesReturn;
+use App\Models\ServiceConsumption;
+use App\Models\ServicePartReturn;
 use App\Models\StockDocument;
 use App\Models\StockDocumentLine;
 use App\Models\StockLocation;
@@ -240,7 +242,9 @@ class InventoryService
                 if ($negative && InventoryDecimal::of((string) $balance->quantity)->isLessThan($line->quantity)) {
                     throw ValidationException::withMessages(['lines' => 'Insufficient stock for this inventory issue.']);
                 }
-                if ($negative) {app(ReservationGuard::class)->reduction($document->company_id,$product->id,$document->location_id,(string)InventoryDecimal::of((string)$balance->quantity)->minus($line->quantity));}
+                if ($negative) {
+                    app(ReservationGuard::class)->reduction($document->company_id, $product->id, $document->location_id, (string) InventoryDecimal::of((string) $balance->quantity)->minus($line->quantity));
+                }
                 $line->before_quantity = InventoryDecimal::quantity((string) $balance->quantity);
                 $line->before_value = InventoryDecimal::value((string) $balance->value);
                 $line->previous_line_id = $balance->last_line_id;
@@ -252,11 +256,11 @@ class InventoryService
                             if (! $serial || $serial->state !== 'in_stock' || $serial->location_id !== $document->location_id) {
                                 throw ValidationException::withMessages(['lines' => 'Each selected serial must be in stock at this location.']);
                             }
-                            app(ReservationGuard::class)->reduction($document->company_id,$product->id,$document->location_id,(string)InventoryDecimal::of((string)$balance->quantity)->minus('1'),[$serial->id]);
+                            app(ReservationGuard::class)->reduction($document->company_id, $product->id, $document->location_id, (string) InventoryDecimal::of((string) $balance->quantity)->minus('1'), [$serial->id]);
                             $cost = (string) $serial->receipt_cost;
                         } else {
-                            if (in_array($document->kind,['sale_return','service_return'],true)) {
-                                if (! $serial || $serial->state !== ($document->kind==='service_return'?'service_used':'sold') || $serial->location_id !== $document->location_id) {
+                            if (in_array($document->kind, ['sale_return', 'service_return'], true)) {
+                                if (! $serial || $serial->state !== ($document->kind === 'service_return' ? 'service_used' : 'sold') || $serial->location_id !== $document->location_id) {
                                     throw ValidationException::withMessages(['lines' => 'The originally sold serial is not eligible for restock.']);
                                 }
                             } elseif ($serial && (! $line->restore_reversed_serials || $serial->state !== 'adjusted_out' || ! $serial->receipt_reversed || $serial->last_line_id !== null || $serial->location_id !== $document->location_id)) {
@@ -266,13 +270,13 @@ class InventoryService
                             $serial ??= new ProductSerial(['company_id' => $document->company_id, 'product_id' => $product->id, 'number' => $entry['number']]);
                             $serial->fill(['branch_id' => $document->branch_id, 'location_id' => $document->location_id, 'receipt_cost' => $cost, 'receipt_reversed' => false]);
                         }
-                        $serial->state = $negative ? ($document->kind === 'sale' ? 'sold' : ($document->kind==='service_issue'?'service_used':'adjusted_out')) : 'in_stock';
+                        $serial->state = $negative ? ($document->kind === 'sale' ? 'sold' : ($document->kind === 'service_issue' ? 'service_used' : 'adjusted_out')) : 'in_stock';
                         $serial->last_line_id = $line->id;
                         $serial->save();
                         $this->movement($actor, $document, $line, $balance, $negative ? '-1' : '1', $negative ? (string) InventoryDecimal::of($cost)->negated() : $cost, $serial->id, $before);
                     }
                 } else {
-                    $value = $negative ? InventoryDecimal::issueValue((string) $balance->value, (string) $balance->quantity, $line->quantity) : (in_array($document->kind,['sale_return','service_return'],true) ? $line->return_value : InventoryDecimal::value((string) InventoryDecimal::of($line->quantity)->multipliedBy($line->unit_cost)));
+                    $value = $negative ? InventoryDecimal::issueValue((string) $balance->value, (string) $balance->quantity, $line->quantity) : (in_array($document->kind, ['sale_return', 'service_return'], true) ? $line->return_value : InventoryDecimal::value((string) InventoryDecimal::of($line->quantity)->multipliedBy($line->unit_cost)));
                     $this->movement($actor, $document, $line, $balance, $negative ? (string) InventoryDecimal::of($line->quantity)->negated() : $line->quantity, $negative ? (string) InventoryDecimal::of($value)->negated() : $value);
                 }
                 if (InventoryDecimal::of((string) $balance->quantity)->isZero() && ! InventoryDecimal::of((string) $balance->value)->isZero()) {
@@ -293,6 +297,18 @@ class InventoryService
 
             return $document;
         }, StockDocument::where('company_id', $this->context->id())->whereKey($id)->whereIn('kind', ['purchase', 'sale', 'sale_return', 'service_issue', 'service_return'])->exists());
+    }
+
+    public function serviceMovement(User $actor, ServiceConsumption|ServicePartReturn $source): StockDocument
+    {
+        $return = $source instanceof ServicePartReturn;
+        $consumption = $return ? ServiceConsumption::where('company_id', $this->context->id())->findOrFail($source->consumption_id) : $source;
+        $job = app(ServiceAccess::class)->job($actor, $source->job_id, $return ? 'service.parts.return' : 'service.parts.consume', true);
+        $product = Product::where('company_id', $job->company_id)->findOrFail($consumption->product_id);
+        $document = StockDocument::create(['company_id' => $job->company_id, 'branch_id' => $job->branch_id, 'location_id' => $consumption->location_id, 'kind' => $return ? 'service_return' : 'service_issue', 'state' => 'draft', 'reference' => 'SVC-'.Str::upper((string) Str::ulid()), 'request_key' => Str::uuid()->toString(), 'payload_hash' => hash('sha256', ($return ? 'return:' : 'issue:').$source->id), 'effective_date' => now($this->context->company->timezone)->toDateString(), 'reason' => $return ? $source->reason : 'Job parts consumption '.$job->reference, 'actor_id' => $actor->id, 'actor_name' => $actor->name, ...($return ? ['service_part_return_id' => $source->id] : ['service_consumption_id' => $source->id])]);
+        $document->lines()->create(['company_id' => $job->company_id, 'product_id' => $product->id, 'unit_id' => $product->unit_id, 'product_type' => $product->type, 'quantity' => $source->quantity, 'unit_cost' => null, 'serials' => $source->serials, 'return_value' => $return ? $source->value : null]);
+
+        return $this->post($actor, $document->id);
     }
 
     private function movement(User $actor, StockDocument $document, StockDocumentLine $line, InventoryBalance $balance, string $quantity, string $value, ?int $serialId = null, ?array $previousSerial = null, ?int $reverses = null): void
@@ -350,7 +366,7 @@ class InventoryService
                         throw ValidationException::withMessages(['action' => 'Later serial movements exist. Reverse those later documents first.']);
                     }
                 }
-                app(ReservationGuard::class)->reduction($original->company_id,$line->product_id,$original->location_id,$line->before_quantity,StockMovement::where('line_id',$line->id)->where('quantity_delta','>','0')->whereNotNull('serial_id')->pluck('serial_id')->all());
+                app(ReservationGuard::class)->reduction($original->company_id, $line->product_id, $original->location_id, $line->before_quantity, StockMovement::where('line_id', $line->id)->where('quantity_delta', '>', '0')->whereNotNull('serial_id')->pluck('serial_id')->all());
                 $balances[$line->product_id] = $balance;
             }
             $reversal = StockDocument::create([

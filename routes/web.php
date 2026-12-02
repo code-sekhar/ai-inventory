@@ -6,6 +6,7 @@ use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\PlatformController;
 use App\Http\Controllers\PurchasingController;
 use App\Http\Controllers\SalesController;
+use App\Http\Controllers\ServiceController;
 use App\Http\Middleware\EnsurePlatformAdministrator;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -97,3 +98,18 @@ Route::middleware('auth')->controller(SalesController::class)->group(function ()
 
 require __DIR__.'/settings.php';
 require __DIR__.'/auth.php';
+
+Route::middleware(['auth'])->controller(ServiceController::class)->group(function () {
+    Route::get('service/jobs', 'index')->name('service.index');
+    Route::get('service/jobs/create', 'create')->name('service.create');
+    Route::post('service/jobs', 'store')->name('service.store');
+    Route::get('service/credits', 'credits')->name('service.credits');
+    Route::get('service/devices', 'devices')->name('service.devices');
+    Route::get('service/reports', 'reports')->name('service.reports');
+    Route::get('service/products', 'products')->name('service.products');
+    Route::get('service/products/{id}/serials', 'serials')->whereNumber('id')->name('service.serials');
+    Route::get('service/photos/{id}', 'photo')->whereNumber('id')->name('service.photo');
+    Route::get('service/jobs/{id}/card', 'card')->whereNumber('id')->name('service.card');
+    Route::get('service/jobs/{id}', 'show')->whereNumber('id')->name('service.show');
+    Route::post('service/jobs/{id}/{action}', 'action')->whereNumber('id')->whereIn('action', ['assign', 'transition', 'diagnosis', 'note', 'estimate', 'approval', 'reserve', 'release', 'consume', 'part-return', 'install', 'deposit', 'deposit-release', 'invoice', 'qc', 'deliver', 'cancel', 'rework', 'photos'])->name('service.action');
+});

@@ -4,9 +4,11 @@ namespace App;
 
 use App\Models\Product;
 use App\Models\ProductSerial;
+use App\Models\ServiceReservation;
 use App\Models\User;
 use Brick\Math\Exception\RoundingNecessaryException;
 use Brick\Math\RoundingMode;
+use Illuminate\Support\Facades\Schema;
 
 class SalesCalculator
 {
@@ -47,7 +49,7 @@ class SalesCalculator
                     SalesAccess::fail('Select one distinct serial per whole unit.', 'lines');
                 }foreach ($ids as $id) {
                     $serial = ProductSerial::where('company_id', $product->company_id)->where('product_id', $product->id)->where('location_id', $location->id)->where('state', 'in_stock')->find($id);
-                    if (! $serial) {
+                    if (! $serial || (Schema::hasTable('service_reservations') && ServiceReservation::where('company_id', $product->company_id)->where('serial_id', $serial->id)->where('state', 'active')->exists())) {
                         SalesAccess::fail('A selected serial is unavailable at this location.', 'lines');
                     }$serials[] = ['id' => $serial->id, 'number' => $serial->number, 'cost' => (string) $serial->receipt_cost];
                 }

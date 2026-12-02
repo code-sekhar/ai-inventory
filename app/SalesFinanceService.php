@@ -10,6 +10,8 @@ use App\Models\CustomerRefund;
 use App\Models\RefundFunding;
 use App\Models\SalesInvoice;
 use App\Models\SalesReturn;
+use App\Models\ServiceDeposit;
+use App\Models\ServiceJob;
 use App\Models\User;
 use Illuminate\Support\Str;
 
@@ -117,6 +119,21 @@ class SalesFinanceService
         });
     }
 
+    public function applyServiceDeposit(User $actor, ServiceDeposit $deposit, SalesInvoice $sale, string $amount): void
+    {
+        app(ServiceAccess::class)->job($actor, $deposit->job_id, 'service.invoice', true);
+        if ($sale->service_job_id !== $deposit->job_id || ! InventoryDecimal::of($amount)->isPositive() || InventoryDecimal::of($amount)->isGreaterThan((string) $deposit->remaining)) {
+            SalesAccess::fail('Deposit allocation does not match this job/invoice.');
+        }
+        $collection = $this->access->record(CustomerCollection::class, $deposit->collection_id);
+        if (InventoryDecimal::of($amount)->isGreaterThan((string) $collection->earmarked_amount)) {
+            SalesAccess::fail('Earmarked collection balance does not reconcile.');
+        }
+        $collection->update(['earmarked_amount' => InventoryDecimal::money((string) InventoryDecimal::of((string) $collection->earmarked_amount)->minus($amount)), 'unallocated_amount' => InventoryDecimal::money((string) InventoryDecimal::of((string) $collection->unallocated_amount)->plus($amount))]);
+        $this->allocateCore($actor, $collection, $sale, $amount, [...$this->identity($sale->company_id), 'service_deposit_id' => $deposit->id], true);
+        $deposit->update(['remaining' => InventoryDecimal::money((string) InventoryDecimal::of((string) $deposit->remaining)->minus($amount)), 'allocated' => InventoryDecimal::money((string) InventoryDecimal::of((string) $deposit->allocated)->plus($amount))]);
+    }
+
     private function release(User $actor, CustomerAllocation $allocation, string $amount, string $reason, array $identity, ?int $returnId = null): CollectionAllocationReversal
     {
         $sale = $this->access->record(SalesInvoice::class, $allocation->sale_id);
@@ -138,6 +155,11 @@ class SalesFinanceService
     {
         return $this->access->change($actor, 'collections.allocation.reverse', function () use ($actor, $id, $data) {
             $allocation = $this->access->record(CustomerAllocation::class, $id);
+            $this->access->allow($actor, 'collections.view', $allocation->branch_id);
+            $linkedSale = $this->access->record(SalesInvoice::class, $allocation->sale_id);
+            if ($allocation->service_deposit_id || ($linkedSale->service_job_id && in_array(ServiceJob::findOrFail($linkedSale->service_job_id)->status, ['Delivered', 'Cancelled'], true))) {
+                SalesAccess::fail('Service deposit or terminal-job allocations require a service-aware correction.');
+            }
             $this->access->allow($actor, 'collections.view', $allocation->branch_id);
 
             return $this->access->memo(CollectionAllocationReversal::class, $actor, ['allocation_id' => $id, ...$data], fn ($identity) => $this->release($actor, $allocation, $data['amount'], $data['reason'], $identity));
@@ -173,7 +195,7 @@ class SalesFinanceService
             $this->access->allow($actor, 'collections.view', $record->branch_id);
             if ($record->state === 'reversed') {
                 return $record;
-            }if (! InventoryDecimal::of((string)($record->earmarked_amount??'0'))->isZero() || ! InventoryDecimal::of((string) $record->allocated_amount)->isZero() || ! InventoryDecimal::of((string) $record->refunded_amount)->isZero()) {
+            }if (! InventoryDecimal::of((string) ($record->earmarked_amount ?? '0'))->isZero() || ! InventoryDecimal::of((string) $record->allocated_amount)->isZero() || ! InventoryDecimal::of((string) $record->refunded_amount)->isZero()) {
                 SalesAccess::fail('Release job earmarks and reverse all allocations first; refunded collections cannot be reversed.');
             }if ($record->method === 'cash') {
                 $session = $this->registers->session($actor, $record->session_id, $record->branch_id);

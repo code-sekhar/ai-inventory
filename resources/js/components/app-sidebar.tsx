@@ -13,6 +13,8 @@ export function AppSidebar() {
         ...(!workspace.company || can('dashboard.view') ? [{ title: 'Overview', url: route('dashboard'), icon: LayoutDashboard }] : []),
         ...(
             [
+                ['Service jobs', 'service.jobs.view', route('service.index'), Package],
+                ['Service reports', 'service.reports', route('service.reports'), ScrollText],
                 ['Point of sale', 'pos.use', route('pos.index'), LayoutDashboard],
                 ...(
                     [

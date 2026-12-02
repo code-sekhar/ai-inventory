@@ -88,14 +88,7 @@ class SalesService
                 $sale = $sale->fresh();
                 $payments = $this->finance->checkoutPayments($actor, $sale, $data['payments'] ?? []);
                 $sale = $sale->fresh();
-                $publicLines = $sale->lines()->orderBy('position')->get()->map(function ($line) {
-                    $dto = $line->only(['name', 'sku', 'unit_code', 'quantity', 'unit_price', 'gross', 'line_discount', 'order_discount', 'net']);
-                    $dto['serials'] = array_column($line->serials, 'number');
-
-                    return $dto;
-                })->all();
-                $snapshot = ['reference' => $sale->reference, 'date' => now()->toIso8601String(), 'company' => $sale->company_snapshot, 'branch' => $sale->branch_snapshot, 'customer' => $sale->customer_snapshot, 'seller' => $sale->actor_name, 'currency' => $sale->currency, 'items' => $publicLines, 'gross' => $sale->gross, 'line_discount' => $sale->line_discount, 'order_discount' => $sale->order_discount, 'total' => $sale->total, 'payments' => $payments, 'balance_at_issue' => $sale->outstanding, 'notes' => $sale->notes];
-                $sale->update(['state' => 'posted', 'posted_at' => now(), 'print_snapshot' => $snapshot]);
+                $sale = $this->finalizeSnapshot($actor, $sale, $payments);
                 if ($cart) {
                     $cart->update(['state' => 'checked_out', 'version' => $cart->version + 1]);
                 }$this->access->audit($actor, 'invoice.posted', $sale);
@@ -103,5 +96,23 @@ class SalesService
                 return $sale->fresh();
             });
         });
+    }
+
+    public function finalizeSnapshot(User $actor, SalesInvoice $sale, array $payments): SalesInvoice
+    {
+        $this->access->allow($actor, $sale->service_job_id ? 'service.invoice' : 'sales.post', $sale->branch_id, true);
+        if ($sale->company_id !== $this->access->context->id() || $sale->state !== 'draft') {
+            SalesAccess::fail('Only an authorized draft invoice can be finalized.');
+        }
+        $publicLines = $sale->lines()->orderBy('position')->get()->map(function ($line) {
+            $dto = $line->only(['name', 'sku', 'unit_code', 'quantity', 'unit_price', 'gross', 'line_discount', 'order_discount', 'net']);
+            $dto['serials'] = array_column($line->serials, 'number');
+
+            return $dto;
+        })->all();
+        $snapshot = ['reference' => $sale->reference, 'date' => now()->toIso8601String(), 'company' => $sale->company_snapshot, 'branch' => $sale->branch_snapshot, 'customer' => $sale->customer_snapshot, 'seller' => $sale->actor_name, 'currency' => $sale->currency, 'items' => $publicLines, 'gross' => $sale->gross, 'line_discount' => $sale->line_discount, 'order_discount' => $sale->order_discount, 'total' => $sale->total, 'payments' => $payments, 'balance_at_issue' => $sale->outstanding, 'notes' => $sale->notes];
+        $sale->update(['state' => 'posted', 'posted_at' => now(), 'print_snapshot' => $snapshot]);
+
+        return $sale->fresh();
     }
 }

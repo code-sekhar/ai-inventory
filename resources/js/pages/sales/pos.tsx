@@ -8,7 +8,16 @@ import { SharedData } from '@/types';
 import { CartData, CartLine, SaleOptions, SaleRecord } from '@/types/sales';
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
-type ProductResult = { id: number; name: string; sku: string; type: string; selling_price: string; on_hand: string | null };
+type ProductResult = {
+    id: number;
+    name: string;
+    sku: string;
+    type: string;
+    selling_price: string;
+    on_hand: string | null;
+    reserved: string | null;
+    available: string | null;
+};
 type Quote = {
     total: string;
     gross: string;
@@ -176,7 +185,10 @@ export default function Pos({ options, cart }: { options: SaleOptions; cart: (Sa
                                     <div>
                                         <p className="font-medium">{p.name}</p>
                                         <p className="text-muted-foreground text-xs">
-                                            {p.sku} · {p.type} · {p.on_hand === null ? 'Non-stock service' : `${p.on_hand} on hand`}
+                                            {p.sku} · {p.type} ·{' '}
+                                            {p.on_hand === null
+                                                ? 'Non-stock service'
+                                                : `${p.on_hand} on hand · ${p.reserved} reserved · ${p.available} available`}
                                         </p>
                                     </div>
                                     <span className="font-mono text-sm">{p.selling_price}</span>

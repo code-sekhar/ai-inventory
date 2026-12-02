@@ -64,7 +64,11 @@ export default function InventoryIndex({
                     url={route('inventory.index', { section })}
                     locations={locations}
                     statuses={
-                        section === 'documents' ? ['draft', 'posted', 'reversed'] : section === 'serials' ? ['in_stock', 'adjusted_out', 'sold'] : []
+                        section === 'documents'
+                            ? ['draft', 'posted', 'reversed']
+                            : section === 'serials'
+                              ? ['in_stock', 'adjusted_out', 'sold', 'service_used']
+                              : []
                     }
                     kinds={section === 'documents'}
                 />

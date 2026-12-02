@@ -23,6 +23,8 @@ export type ProductData = {
 };
 export type StockFilters = { search: string; sort: string; status: string; type: string; kind: string; location_id: string; product_id: string };
 export type StockRow = {
+    reserved?: string;
+    available?: string;
     id: number | string;
     product_id?: number;
     name?: string;

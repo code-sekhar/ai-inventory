@@ -67,11 +67,13 @@ export function SaleLookup({
     value,
     onSelect,
     extra = {},
+    emptyLabel = 'None / walk-in',
 }: {
     resource: string;
     value: string;
     onSelect: (r: SaleRecord | null) => void;
     extra?: Record<string, string>;
+    emptyLabel?: string;
 }) {
     const [search, setSearch] = useState('');
     const [items, setItems] = useState<SaleRecord[]>([]);
@@ -111,7 +113,7 @@ export function SaleLookup({
                 value={value}
                 onChange={(e) => onSelect(items.find((i) => String(i.id) === e.target.value) ?? null)}
             >
-                <option value="">None / walk-in</option>
+                <option value="">{emptyLabel}</option>
                 {value && !items.some((i) => String(i.id) === value) && <option value={value}>Selected #{value}</option>}
                 {items.map((i) => (
                     <option key={i.id} value={i.id}>

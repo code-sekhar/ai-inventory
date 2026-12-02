@@ -275,7 +275,13 @@ export default function SaleDetail({
                                 { title: 'Returned', render: (l) => l.returned_quantity },
                             ]}
                         />
-                        {can('returns.post') && <ReturnForm record={record} />}
+                        {record.service_job_id && (
+                            <p className="text-muted-foreground text-sm">
+                                Job-consumed parts were issued before invoicing. Generic POS returns are unavailable; service-aware corrections are
+                                required.
+                            </p>
+                        )}
+                        {!record.service_job_id && can('returns.post') && <ReturnForm record={record} />}
                     </>
                 )}
                 {section === 'returns' && can('refunds.post') && (

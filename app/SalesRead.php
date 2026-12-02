@@ -21,6 +21,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Schema;
 
 class SalesRead
 {
@@ -101,8 +102,8 @@ class SalesRead
             'registers' => ['id', 'branch_id', 'name', 'code', 'is_active'],
             'sessions' => ['id', 'branch_id', 'register_id', 'cashier_id', 'cashier_name', 'state', 'currency', 'opening_float', 'expected_cash', 'closing_count', 'variance', 'opened_at', 'closed_at', 'closed_by', 'close_reason'],
             'carts' => ['id', 'branch_id', 'owner_id', 'name', 'state', 'version', 'location_id', 'updated_at'],
-            'invoices','receivables','reports' => ['id', 'reference', 'branch_id', 'customer_id', 'customer_snapshot', 'state', 'currency', 'total', 'collected_amount', 'credited_amount', 'outstanding', 'posted_at', 'actor_name'],
-            'collections' => ['id', 'branch_id', 'customer_id', 'sale_id', 'session_id', 'reference', 'currency', 'state', 'amount', 'method', 'tendered', 'change_amount', 'allocated_amount', 'unallocated_amount', 'refunded_amount', 'reversed_amount', 'recorded_at', 'actor_name', 'notes', 'reversal_reason'],
+            'invoices','receivables','reports' => ['service_job_id', 'id', 'reference', 'branch_id', 'customer_id', 'customer_snapshot', 'state', 'currency', 'total', 'collected_amount', 'credited_amount', 'outstanding', 'posted_at', 'actor_name'],
+            'collections' => ['id', 'branch_id', 'customer_id', 'sale_id', 'session_id', 'reference', 'currency', 'state', 'earmarked_amount', 'amount', 'method', 'tendered', 'change_amount', 'allocated_amount', 'unallocated_amount', 'refunded_amount', 'reversed_amount', 'recorded_at', 'actor_name', 'notes', 'reversal_reason'],
             'returns' => ['id', 'reference', 'branch_id', 'customer_id', 'sale_id', 'state', 'currency', 'reason', 'total', 'receivable_applied', 'refundable_amount', 'refunded_amount', 'actor_name', 'posted_at'],
             'refunds' => ['id', 'reference', 'branch_id', 'return_id', 'customer_id', 'sale_id', 'currency', 'amount', 'method', 'reason', 'actor_name', 'created_at']
         };
@@ -165,6 +166,9 @@ class SalesRead
                 $q->where('customer_id', $customerId);
             }if ($section !== 'refunds') {
                 $q->where('state', 'posted');
+            }
+            if ($section === 'collections' && Schema::hasColumn('customer_collections', 'earmarked_amount')) {
+                $columns['earmarked_amount'] = 'job_earmarked_deposits';
             }
             foreach ($columns as $col => $label) {
                 $result[$label] = SalesAccess::total(clone $q, $col);
@@ -231,7 +235,10 @@ class SalesRead
         abort_unless($resource === 'products', 404);
         $location = $this->stock->location($r->user(), (int) $r->query('location_id'));
 
-        return Product::select('products.*')->addSelect(['on_hand' => InventoryBalance::select('quantity')->whereColumn('product_id', 'products.id')->whereColumn('company_id', 'products.company_id')->where('location_id', $location->id)->limit(1)])->where('company_id', $this->access->context->id())->where('is_active', true)->where(fn ($q) => $q->whereLike('name', '%'.$search.'%')->orWhereLike('sku', '%'.$search.'%')->orWhere('barcode', $search))->with('unit')->orderBy('name')->limit(20)->get()->map(fn ($p) => [...$p->only(['id', 'name', 'sku', 'barcode', 'type', 'selling_price']), 'unit_code' => $p->unit->code, 'quantity_precision' => $p->unit->quantity_precision, 'on_hand' => $p->type === 'service' ? null : $p->on_hand ?? '0.000000'])->all();
+        $query = Product::select('products.*')->addSelect(['on_hand' => InventoryBalance::select('quantity')->whereColumn('product_id', 'products.id')->whereColumn('company_id', 'products.company_id')->where('location_id', $location->id)->limit(1)])->where('company_id', $this->access->context->id())->where('is_active', true)->where(fn ($q) => $q->whereLike('name', '%'.$search.'%')->orWhereLike('sku', '%'.$search.'%')->orWhere('barcode', $search))->with('unit');
+        app(ReservationGuard::class)->addReserved($query, 'products.company_id', 'products.id', $location->id);
+
+        return $query->orderBy('name')->limit(20)->get()->map(fn ($p) => [...$p->only(['id', 'name', 'sku', 'barcode', 'type', 'selling_price']), 'unit_code' => $p->unit->code, 'quantity_precision' => $p->unit->quantity_precision, 'reserved' => $p->type === 'service' ? null : InventoryDecimal::quantity((string) $p->reserved_quantity), 'available' => $p->type === 'service' ? null : InventoryDecimal::quantity((string) InventoryDecimal::of((string) ($p->on_hand ?? '0'))->minus((string) $p->reserved_quantity)), 'on_hand' => $p->type === 'service' ? null : $p->on_hand ?? '0.000000'])->all();
     }
 
     public function serials(Request $r, int $id): array
@@ -241,7 +248,10 @@ class SalesRead
         $loc = $this->stock->location($r->user(), (int) $r->query('location_id'));
         $search = mb_substr((string) $r->query('search', ''), 0, 160);
 
-        return ProductSerial::where('company_id', $this->access->context->id())->where('product_id', $id)->where('location_id', $loc->id)->where('state', 'in_stock')->whereLike('number', '%'.$search.'%')->orderBy('number')->paginate(30, ['id', 'number'])->toArray();
+        $query = ProductSerial::where('company_id', $this->access->context->id())->where('product_id', $id)->where('location_id', $loc->id)->where('state', 'in_stock')->whereLike('number', '%'.$search.'%');
+        app(ReservationGuard::class)->excludeReservedSerials($query, $this->access->context->id());
+
+        return $query->orderBy('number')->paginate(30, ['id', 'number'])->toArray();
     }
 
     public function print(Request $r, int $id): array

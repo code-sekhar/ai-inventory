@@ -107,6 +107,8 @@ class InventoryRead
         $query->select(['p.id as product_id', 'p.name', 'p.sku', 'p.type', 'p.low_stock_threshold', 'l.id as location_id', 'l.name as location', 'br.name as branch'])
             ->selectRaw("COALESCE(b.quantity, '0') as quantity, COALESCE(b.value, '0') as stock_value");
 
+        app(ReservationGuard::class)->addReserved($query, 'p.company_id', 'p.id', 'l.id');
+
         return $query->orderBy(match ($filters['sort']) {
             'name' => 'p.name', 'sku' => 'p.sku', default => 'p.id'
         }, $filters['sort'] === 'newest' ? 'desc' : 'asc')->orderBy('p.id')->orderBy('l.id')->paginate(15)->withQueryString()->through(function ($row) use ($request) {
@@ -116,7 +118,7 @@ class InventoryRead
             return [
                 'id' => $row->product_id.':'.$row->location_id, 'product_id' => $row->product_id, 'name' => $row->name,
                 'sku' => $row->sku, 'type' => $row->type, 'location_id' => $row->location_id, 'location' => $row->location, 'branch' => $row->branch,
-                'quantity' => $quantity, 'low_stock_threshold' => InventoryDecimal::quantity((string) $row->low_stock_threshold),
+                'reserved' => InventoryDecimal::quantity((string) $row->reserved_quantity), 'available' => InventoryDecimal::quantity((string) InventoryDecimal::of($quantity)->minus((string) $row->reserved_quantity)), 'quantity' => $quantity, 'low_stock_threshold' => InventoryDecimal::quantity((string) $row->low_stock_threshold),
                 'low_stock' => InventoryDecimal::of((string) $row->low_stock_threshold)->isPositive() && InventoryDecimal::of($quantity)->isLessThanOrEqualTo((string) $row->low_stock_threshold),
                 ...$this->inventory->valuation($request->user()) ? ['value' => $value, 'display_value' => InventoryDecimal::money($value), ...($row->type === 'stock' ? ['average_cost' => InventoryDecimal::average($value, $quantity)] : [])] : [],
             ];

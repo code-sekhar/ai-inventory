@@ -99,11 +99,13 @@ export function StockFilterBar({
                     onChange={(e) => form.setData('kind', e.target.value)}
                 >
                     <option value="">All document types</option>
-                    {['opening', 'positive', 'negative', 'purchase', 'sale', 'sale_return', 'reversal'].map((kind) => (
-                        <option key={kind} value={kind}>
-                            {kind}
-                        </option>
-                    ))}
+                    {['opening', 'positive', 'negative', 'purchase', 'sale', 'sale_return', 'service_issue', 'service_return', 'reversal'].map(
+                        (kind) => (
+                            <option key={kind} value={kind}>
+                                {kind}
+                            </option>
+                        ),
+                    )}
                 </select>
             )}
             <select
@@ -253,6 +255,14 @@ export function StockTable({ records, section }: { records: StockPage; section: 
                           ),
                       },
                       { title: 'Physical on-hand', render: (row: StockRow) => <span className="font-mono text-xs">{row.quantity}</span> },
+                      {
+                          title: 'Reserved / available',
+                          render: (row: StockRow) => (
+                              <span className="font-mono text-xs">
+                                  {row.reserved ?? '0.000000'} / {row.available ?? row.quantity}
+                              </span>
+                          ),
+                      },
                       {
                           title: 'Low-stock threshold',
                           render: (row: StockRow) => (
