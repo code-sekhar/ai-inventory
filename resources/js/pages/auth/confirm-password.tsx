@@ -1,3 +1,4 @@
+import { PasswordInput } from '@/components/password-input';
 // Components
 import { Head, useForm } from '@inertiajs/react';
 import { LoaderCircle } from 'lucide-react';
@@ -16,6 +17,7 @@ export default function ConfirmPassword() {
 
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
+        if (processing) { return; }
 
         post(route('password.confirm'), {
             onFinish: () => reset('password'),
@@ -29,12 +31,14 @@ export default function ConfirmPassword() {
         >
             <Head title="Confirm password" />
 
-            <form onSubmit={submit}>
+            <form aria-busy={processing} onSubmit={submit}>
                 <div className="space-y-6">
                     <div className="grid gap-2">
                         <Label htmlFor="password">Password</Label>
-                        <Input
+                        <PasswordInput
                             id="password"
+                            aria-invalid={!!errors.password}
+                            aria-describedby={errors.password ? "password-error" : undefined}
                             type="password"
                             name="password"
                             placeholder="Password"
@@ -44,7 +48,7 @@ export default function ConfirmPassword() {
                             onChange={(e) => setData('password', e.target.value)}
                         />
 
-                        <InputError message={errors.password} />
+                        <InputError id="password-error" role="alert" message={errors.password} />
                     </div>
 
                     <div className="flex items-center">

@@ -36,15 +36,24 @@ class FoundationController extends Controller
 {
     public function __construct(private CompanyContext $context, private FoundationService $foundation) {}
 
-    public function dashboard(Request $request): Response
+    public function dashboard(Request $request): Response|RedirectResponse
     {
         if (! $this->context->company) {
-            return Inertia::render('dashboard', ['stats' => null, 'activity' => []]);
+            $companies = $request->user()->companies()->get(['companies.id']);
+            if ($companies->count() === 1) {
+                $request->session()->put('company_id', $companies->first()->id);
+                return to_route('dashboard');
+            }
+            if ($companies->isEmpty() && $request->user()->hasPlatformAccess()) {
+                return to_route('platform.dashboard');
+            }
+            return Inertia::render('dashboard', ['stats' => null, 'activity' => [], 'overview' => null]);
         }
         Gate::authorize('dashboard.view');
         $branches = $this->context->branches($request->user())->pluck('id');
 
         return Inertia::render('dashboard', [
+            'overview' => app(\App\WorkspaceOverview::class)->read($request),
             'stats' => [
                 'branches' => $branches->count(),
                 'locations' => StockLocation::where('company_id', $this->context->id())->whereIn('branch_id', $branches)->count(),

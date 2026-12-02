@@ -17,6 +17,7 @@ export default function ForgotPassword({ status }: { status?: string }) {
 
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
+        if (processing) { return; }
 
         post(route('password.email'));
     };
@@ -25,24 +26,26 @@ export default function ForgotPassword({ status }: { status?: string }) {
         <AuthLayout title="Forgot password" description="Enter your email to receive a password reset link">
             <Head title="Forgot password" />
 
-            {status && <div className="mb-4 text-center text-sm font-medium text-green-600">{status}</div>}
+            {status && <div role="status" className="mb-4 text-center text-sm font-medium text-green-700 dark:text-green-400">{status}</div>}
 
             <div className="space-y-6">
-                <form onSubmit={submit}>
+                <form aria-busy={processing} onSubmit={submit}>
                     <div className="grid gap-2">
                         <Label htmlFor="email">Email address</Label>
                         <Input
                             id="email"
+                            aria-invalid={!!errors.email}
+                            aria-describedby={errors.email ? "email-error" : undefined}
                             type="email"
                             name="email"
-                            autoComplete="off"
+                            autoComplete="email"
                             value={data.email}
                             autoFocus
                             onChange={(e) => setData('email', e.target.value)}
                             placeholder="email@example.com"
                         />
 
-                        <InputError message={errors.email} />
+                        <InputError id="email-error" role="alert" message={errors.email} />
                     </div>
 
                     <div className="my-6 flex items-center justify-start">

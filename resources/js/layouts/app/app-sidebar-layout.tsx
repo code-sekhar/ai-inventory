@@ -1,3 +1,4 @@
+import { OperationalGuide } from '@/components/operational-guide';
 import { AppContent } from '@/components/app-content';
 import { AppShell } from '@/components/app-shell';
 import { AppSidebar } from '@/components/app-sidebar';
@@ -28,6 +29,7 @@ export default function AppSidebarLayout({ children, breadcrumbs = [] }: { child
                         {flash.error}
                     </div>
                 )}
+                <OperationalGuide />
                 {children}
             </AppContent>
         </AppShell>

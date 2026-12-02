@@ -17,6 +17,7 @@ Route::get('/', function () {
 
 Route::middleware(['auth'])->controller(FoundationController::class)->group(function () {
     Route::get('dashboard', 'dashboard')->name('dashboard');
+    Route::get('getting-started', fn () => Inertia::render('getting-started'))->name('getting-started');
     Route::get('workspace/{section}', 'index')->whereIn('section', ['branches', 'locations', 'members', 'roles', 'invitations', 'company', 'audit'])->name('workspace.index');
     Route::post('companies', 'createCompany')->middleware('throttle:10,1')->name('company.store');
     Route::put('company', 'updateCompany')->name('company.update');
