@@ -6,7 +6,8 @@ import { Field } from '@/components/workspace-ui';
 import { EstimateLine, Job } from '@/types/service';
 import { FormDataConvertible } from '@inertiajs/core';
 import { useForm } from '@inertiajs/react';
-import { ReactNode, useState } from 'react';
+import { createContext, ReactNode, useContext, useState } from 'react';
+const ServiceFormContext = createContext<{ prefix: string; errors: Partial<Record<string, string>> }>({ prefix: 'service', errors: {} });
 export type ServiceData = Record<string, FormDataConvertible>;
 export function ServiceAction({
     job,
@@ -51,23 +52,27 @@ export function ServiceAction({
                     }
                 }}
             >
-                <Errors errors={f.errors} />
-                {typeof children === 'function' ? children(f.data, (k, v) => f.setData(k, v)) : children}
-                <Field
-                    name={`${action}-reason`}
-                    label={['note', 'diagnosis'].includes(action) ? 'Note / diagnosis' : 'Reason / record'}
-                    error={f.errors.reason}
-                >
-                    <textarea
-                        id={`${action}-reason`}
-                        className="bg-card min-h-20 w-full rounded border p-3 text-sm"
-                        value={String(f.data.reason)}
-                        onChange={(e) => f.setData('reason', e.target.value)}
-                    />
-                </Field>
-                <Button className="w-fit" disabled={f.processing}>
-                    {f.processing ? 'Recording…' : title}
-                </Button>
+                <ServiceFormContext.Provider value={{ prefix: action, errors: f.errors }}>
+                    <Errors errors={f.errors} />
+                    {typeof children === 'function' ? children(f.data, (k, v) => f.setData(k, v)) : children}
+                    <Field
+                        name={`${action}-reason`}
+                        label={['note', 'diagnosis'].includes(action) ? 'Note / diagnosis' : 'Reason / record'}
+                        error={f.errors.reason}
+                    >
+                        <textarea
+                            id={`${action}-reason`}
+                            required
+                            maxLength={2000}
+                            className="bg-card min-h-20 w-full rounded border p-3 text-sm"
+                            value={String(f.data.reason)}
+                            onChange={(e) => f.setData('reason', e.target.value)}
+                        />
+                    </Field>
+                    <Button className="w-fit" disabled={f.processing}>
+                        {f.processing ? 'Recording…' : title}
+                    </Button>
+                </ServiceFormContext.Provider>
             </form>
         </details>
     );
@@ -85,9 +90,11 @@ export function ServiceInput({
     set: (k: string, v: FormDataConvertible) => void;
     type?: string;
 }) {
+    const context = useContext(ServiceFormContext);
+    const fieldId = `${context.prefix}-${name}`;
     return (
-        <Field name={name} label={label}>
-            <Input id={name} type={type} value={String(data[name] ?? '')} onChange={(e) => set(name, e.target.value)} />
+        <Field name={fieldId} label={label} error={context.errors[name]}>
+            <Input id={fieldId} type={type} value={String(data[name] ?? '')} onChange={(e) => set(name, e.target.value)} />
         </Field>
     );
 }
@@ -104,10 +111,12 @@ export function ServiceSelect({
     set: (k: string, v: FormDataConvertible) => void;
     options: { value: string; label: string }[];
 }) {
+    const context = useContext(ServiceFormContext);
+    const fieldId = `${context.prefix}-${name}`;
     return (
-        <Field name={name} label={label}>
+        <Field name={fieldId} label={label} error={context.errors[name]}>
             <select
-                id={name}
+                id={fieldId}
                 className="bg-card max-w-full rounded border p-2"
                 value={String(data[name] ?? '')}
                 onChange={(e) => set(name, e.target.value)}

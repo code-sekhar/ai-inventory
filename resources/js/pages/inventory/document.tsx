@@ -31,16 +31,26 @@ export default function DocumentDetails({ document }: { document: DocumentData }
                             {document.can_post && (
                                 <Dialog open={postOpen} onOpenChange={setPostOpen}>
                                     <DialogTrigger asChild>
-                                        <Button>Post document</Button>
+                                        <Button>Confirm stock update</Button>
                                     </DialogTrigger>
                                     <DialogContent>
                                         <DialogHeader>
-                                            <DialogTitle>Post this stock document?</DialogTitle>
+                                            <DialogTitle>Confirm this stock update?</DialogTitle>
                                             <DialogDescription>
                                                 Posting updates physical stock and the ledger atomically. Posted documents are corrected through
                                                 linked reversals.
                                             </DialogDescription>
                                         </DialogHeader>
+                                        <p className="text-sm font-semibold">
+                                            {document.reference} · {document.location}
+                                        </p>
+                                        <ul className="max-h-48 overflow-y-auto text-sm">
+                                            {document.lines.map((line) => (
+                                                <li key={line.id} className="border-b py-2">
+                                                    {line.name} · {line.quantity}
+                                                </li>
+                                            ))}
+                                        </ul>
                                         <Errors errors={posting.errors} />
                                         <Button
                                             disabled={posting.processing}

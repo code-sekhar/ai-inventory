@@ -3,7 +3,7 @@ import { Head, useForm } from '@inertiajs/react';
 import { LoaderCircle } from 'lucide-react';
 import { FormEventHandler } from 'react';
 
-import InputError from '@/components/input-error';
+import InputError, { focusFirstError } from '@/components/input-error';
 import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -27,8 +27,11 @@ export default function Register() {
 
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
-        if (processing) { return; }
+        if (processing) {
+            return;
+        }
         post(route('register'), {
+            onError: focusFirstError,
             onFinish: () => reset('password', 'password_confirmation'),
         });
     };
@@ -43,7 +46,7 @@ export default function Register() {
                         <Input
                             id="name"
                             aria-invalid={!!errors.name}
-                            aria-describedby={errors.name ? "name-error" : undefined}
+                            aria-describedby={errors.name ? 'name-error' : undefined}
                             type="text"
                             required
                             autoFocus
@@ -61,7 +64,7 @@ export default function Register() {
                         <Input
                             id="email"
                             aria-invalid={!!errors.email}
-                            aria-describedby={errors.email ? "email-error" : undefined}
+                            aria-describedby={errors.email ? 'email-error' : undefined}
                             type="email"
                             required
                             autoComplete="email"
@@ -78,7 +81,7 @@ export default function Register() {
                         <PasswordInput
                             id="password"
                             aria-invalid={!!errors.password}
-                            aria-describedby={errors.password ? "password-error" : undefined}
+                            aria-describedby={errors.password ? 'password-error' : undefined}
                             type="password"
                             required
                             autoComplete="new-password"
@@ -95,7 +98,7 @@ export default function Register() {
                         <PasswordInput
                             id="password_confirmation"
                             aria-invalid={!!errors.password_confirmation}
-                            aria-describedby={errors.password_confirmation ? "password_confirmation-error" : undefined}
+                            aria-describedby={errors.password_confirmation ? 'password_confirmation-error' : undefined}
                             type="password"
                             required
                             autoComplete="new-password"
@@ -114,10 +117,7 @@ export default function Register() {
                 </div>
 
                 <div className="text-muted-foreground text-center text-sm">
-                    Already have an account?{' '}
-                    <TextLink href={route('login')}>
-                        Log in
-                    </TextLink>
+                    Already have an account? <TextLink href={route('login')}>Log in</TextLink>
                 </div>
             </form>
         </AuthLayout>

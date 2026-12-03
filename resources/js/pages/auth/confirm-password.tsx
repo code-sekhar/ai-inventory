@@ -4,9 +4,8 @@ import { Head, useForm } from '@inertiajs/react';
 import { LoaderCircle } from 'lucide-react';
 import { FormEventHandler } from 'react';
 
-import InputError from '@/components/input-error';
+import InputError, { focusFirstError } from '@/components/input-error';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AuthLayout from '@/layouts/auth-layout';
 
@@ -17,9 +16,12 @@ export default function ConfirmPassword() {
 
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
-        if (processing) { return; }
+        if (processing) {
+            return;
+        }
 
         post(route('password.confirm'), {
+            onError: focusFirstError,
             onFinish: () => reset('password'),
         });
     };
@@ -38,7 +40,7 @@ export default function ConfirmPassword() {
                         <PasswordInput
                             id="password"
                             aria-invalid={!!errors.password}
-                            aria-describedby={errors.password ? "password-error" : undefined}
+                            aria-describedby={errors.password ? 'password-error' : undefined}
                             type="password"
                             name="password"
                             placeholder="Password"

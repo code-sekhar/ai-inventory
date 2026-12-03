@@ -50,6 +50,7 @@ export type PurchaseRecord = {
     allocated?: string;
     unallocated_credit?: string;
     outstanding?: string;
+    confirmed_at?: string | null;
     order_date?: string;
     expected_date?: string;
     invoice_date?: string;

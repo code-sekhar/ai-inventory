@@ -1,4 +1,5 @@
 import { Errors } from '@/components/inventory-ui';
+import { SearchableSelect } from '@/components/searchable-select';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Field, PageHeading } from '@/components/workspace-ui';
@@ -89,7 +90,7 @@ export default function StockDocumentForm({
                 >
                     <div className="bg-card grid gap-5 rounded-xl border p-5 sm:grid-cols-2">
                         <Field name="location_id" label="Stock location" error={form.errors.location_id}>
-                            <select
+                            <SearchableSelect
                                 id="location_id"
                                 required
                                 className="bg-card h-10 rounded-md border px-3 text-sm"
@@ -102,7 +103,7 @@ export default function StockDocumentForm({
                                         {location.name}
                                     </option>
                                 ))}
-                            </select>
+                            </SearchableSelect>
                         </Field>
                         <Field name="effective_date" label="Effective date" error={form.errors.effective_date}>
                             <Input
@@ -134,7 +135,7 @@ export default function StockDocumentForm({
                                 <legend className="px-2 text-sm font-semibold">Line {index + 1}</legend>
                                 <div className="grid gap-5 md:grid-cols-3">
                                     <Field name={`product-${index}`} label="Product">
-                                        <select
+                                        <SearchableSelect
                                             id={`product-${index}`}
                                             required
                                             className="bg-card h-10 w-full rounded-md border px-3 text-sm"
@@ -154,7 +155,7 @@ export default function StockDocumentForm({
                                                     {p.sku} · {p.name}
                                                 </option>
                                             ))}
-                                        </select>
+                                        </SearchableSelect>
                                     </Field>
                                     <Field name={`quantity-${index}`} label={`Quantity${product ? ` (${product.unit})` : ''}`}>
                                         <Input

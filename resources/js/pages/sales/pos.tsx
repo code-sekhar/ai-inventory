@@ -533,7 +533,7 @@ export default function Pos({ options, cart }: { options: SaleOptions; cart: (Sa
                                             }
                                         }}
                                     >
-                                        {form.processing ? 'Posting…' : 'Post sale'}
+                                        {form.processing ? 'Completing…' : 'Complete sale'}
                                     </Button>
                                 )}
                             </div>

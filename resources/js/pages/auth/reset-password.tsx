@@ -1,9 +1,10 @@
 import { PasswordInput } from '@/components/password-input';
+import TextLink from '@/components/text-link';
 import { Head, useForm } from '@inertiajs/react';
 import { LoaderCircle } from 'lucide-react';
 import { FormEventHandler } from 'react';
 
-import InputError from '@/components/input-error';
+import InputError, { focusFirstError } from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -31,8 +32,11 @@ export default function ResetPassword({ token, email }: ResetPasswordProps) {
 
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
-        if (processing) { return; }
+        if (processing) {
+            return;
+        }
         post(route('password.store'), {
+            onError: focusFirstError,
             onFinish: () => reset('password', 'password_confirmation'),
         });
     };
@@ -48,7 +52,7 @@ export default function ResetPassword({ token, email }: ResetPasswordProps) {
                         <Input
                             id="email"
                             aria-invalid={!!errors.email}
-                            aria-describedby={errors.email ? "email-error" : undefined}
+                            aria-describedby={errors.email ? 'email-error' : undefined}
                             type="email"
                             name="email"
                             autoComplete="email"
@@ -65,7 +69,7 @@ export default function ResetPassword({ token, email }: ResetPasswordProps) {
                         <PasswordInput
                             id="password"
                             aria-invalid={!!errors.password}
-                            aria-describedby={errors.password ? "password-error" : undefined}
+                            aria-describedby={errors.password ? 'password-error' : undefined}
                             type="password"
                             name="password"
                             autoComplete="new-password"
@@ -83,7 +87,7 @@ export default function ResetPassword({ token, email }: ResetPasswordProps) {
                         <PasswordInput
                             id="password_confirmation"
                             aria-invalid={!!errors.password_confirmation}
-                            aria-describedby={errors.password_confirmation ? "password_confirmation-error" : undefined}
+                            aria-describedby={errors.password_confirmation ? 'password_confirmation-error' : undefined}
                             type="password"
                             name="password_confirmation"
                             autoComplete="new-password"
@@ -101,6 +105,9 @@ export default function ResetPassword({ token, email }: ResetPasswordProps) {
                     </Button>
                 </div>
             </form>
+            <TextLink className="mt-6 block text-center text-sm" href={route('login')}>
+                Back to sign in
+            </TextLink>
         </AuthLayout>
     );
 }

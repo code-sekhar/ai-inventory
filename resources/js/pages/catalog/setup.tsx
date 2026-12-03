@@ -10,7 +10,7 @@ import { Head, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 
 type SetupRecord = { id: number; name: string; code: string; is_active: boolean; quantity_precision?: number };
-function SetupEditor({ section, record }: { section: string; record?: SetupRecord }) {
+export function SetupEditor({ section, record }: { section: string; record?: SetupRecord }) {
     const [open, setOpen] = useState(false);
     const form = useForm({
         name: record?.name ?? '',
@@ -41,16 +41,32 @@ function SetupEditor({ section, record }: { section: string; record?: SetupRecor
                         else form.post(route('catalog.store', { section }), options);
                     }}
                 >
-                    <Field name="name" label="Name" error={form.errors.name}>
-                        <Input id="name" required maxLength={160} value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} />
+                    <Field name={`setup-${section}-${record?.id ?? 'new'}-name`} label="Name" error={form.errors.name}>
+                        <Input
+                            id={`setup-${section}-${record?.id ?? 'new'}-name`}
+                            required
+                            maxLength={160}
+                            value={form.data.name}
+                            onChange={(e) => form.setData('name', e.target.value)}
+                        />
                     </Field>
-                    <Field name="code" label="Unique code" error={form.errors.code}>
-                        <Input id="code" required maxLength={32} value={form.data.code} onChange={(e) => form.setData('code', e.target.value)} />
+                    <Field name={`setup-${section}-${record?.id ?? 'new'}-code`} label="Unique code" error={form.errors.code}>
+                        <Input
+                            id={`setup-${section}-${record?.id ?? 'new'}-code`}
+                            required
+                            maxLength={32}
+                            value={form.data.code}
+                            onChange={(e) => form.setData('code', e.target.value)}
+                        />
                     </Field>
                     {section === 'units' && (
-                        <Field name="quantity_precision" label="Quantity decimal places (0–6)" error={form.errors.quantity_precision}>
+                        <Field
+                            name={`setup-${section}-${record?.id ?? 'new'}-quantity_precision`}
+                            label="Quantity decimal places (0–6)"
+                            error={form.errors.quantity_precision}
+                        >
                             <Input
-                                id="quantity_precision"
+                                id={`setup-${section}-${record?.id ?? 'new'}-quantity_precision`}
                                 type="number"
                                 min={0}
                                 max={6}

@@ -1,4 +1,5 @@
 import { Errors } from '@/components/inventory-ui';
+import { SearchableSelect } from '@/components/searchable-select';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Field, PageHeading } from '@/components/workspace-ui';
@@ -97,7 +98,7 @@ export default function PurchaseForm({
     );
     const select = (name: 'supplier_id' | 'location_id' | 'branch_id', label: string, rows = options.suppliers) => (
         <Field name={name} label={label} error={form.errors[name]}>
-            <select
+            <SearchableSelect
                 id={name}
                 required
                 className="bg-card h-10 w-full rounded-md border px-3 text-sm"
@@ -111,7 +112,7 @@ export default function PurchaseForm({
                         {r.name}
                     </option>
                 ))}
-            </select>
+            </SearchableSelect>
         </Field>
     );
     const update = (index: number, patch: Partial<Line>) =>
@@ -147,7 +148,7 @@ export default function PurchaseForm({
                         <label htmlFor="choose_order" className="text-sm font-medium">
                             Purchase order
                         </label>
-                        <select
+                        <SearchableSelect
                             id="choose_order"
                             className="bg-card h-10 rounded-md border px-3 text-sm"
                             value={options.order?.id ?? ''}
@@ -163,7 +164,7 @@ export default function PurchaseForm({
                                     {o.reference} · {o.supplier_name}
                                 </option>
                             ))}
-                        </select>
+                        </SearchableSelect>
                         {!options.orders?.length && (
                             <p className="text-muted-foreground text-sm">
                                 No eligible purchase orders. Confirm an order before receiving or billing.
@@ -321,7 +322,7 @@ export default function PurchaseForm({
                                             {input('payment_date', 'Payment date', true, 'date')}
                                             {input('amount', 'Payment amount (two decimals)', true)}
                                             <Field name="method" label="Recorded payment method">
-                                                <select
+                                                <SearchableSelect
                                                     id="method"
                                                     className="bg-card h-10 rounded border px-3 text-sm"
                                                     value={form.data.method}
@@ -330,7 +331,7 @@ export default function PurchaseForm({
                                                     {['bank', 'cash', 'upi', 'card', 'other'].map((m) => (
                                                         <option key={m}>{m}</option>
                                                     ))}
-                                                </select>
+                                                </SearchableSelect>
                                             </Field>
                                         </>
                                     )}
@@ -368,7 +369,7 @@ export default function PurchaseForm({
                                                               : 'Unbilled receipt portion'
                                                     }
                                                 >
-                                                    <select
+                                                    <SearchableSelect
                                                         id={`item-${index}`}
                                                         required
                                                         className="bg-card h-10 w-full rounded border px-2 text-sm"
@@ -413,7 +414,7 @@ export default function PurchaseForm({
                                                                         {p.label} · {p.remaining_quantity} unbilled
                                                                     </option>
                                                                 ))}
-                                                    </select>
+                                                    </SearchableSelect>
                                                 </Field>
                                                 <Field name={`quantity-${index}`} label="Quantity">
                                                     <Input

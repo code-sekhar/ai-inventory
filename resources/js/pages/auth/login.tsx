@@ -3,7 +3,7 @@ import { Head, useForm } from '@inertiajs/react';
 import { LoaderCircle } from 'lucide-react';
 import { FormEventHandler } from 'react';
 
-import InputError from '@/components/input-error';
+import InputError, { focusFirstError } from '@/components/input-error';
 import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -31,8 +31,11 @@ export default function Login({ status, canResetPassword }: LoginProps) {
 
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
-        if (processing) { return; }
+        if (processing) {
+            return;
+        }
         post(route('login'), {
+            onError: focusFirstError,
             onFinish: () => reset('password'),
         });
     };
@@ -48,7 +51,7 @@ export default function Login({ status, canResetPassword }: LoginProps) {
                         <Input
                             id="email"
                             aria-invalid={!!errors.email}
-                            aria-describedby={errors.email ? "email-error" : undefined}
+                            aria-describedby={errors.email ? 'email-error' : undefined}
                             type="email"
                             required
                             autoFocus
@@ -63,16 +66,11 @@ export default function Login({ status, canResetPassword }: LoginProps) {
                     <div className="grid gap-2">
                         <div className="flex items-center">
                             <Label htmlFor="password">Password</Label>
-                            {canResetPassword && (
-                                <TextLink href={route('password.request')} className="ml-auto text-sm">
-                                    Forgot password?
-                                </TextLink>
-                            )}
                         </div>
                         <PasswordInput
                             id="password"
                             aria-invalid={!!errors.password}
-                            aria-describedby={errors.password ? "password-error" : undefined}
+                            aria-describedby={errors.password ? 'password-error' : undefined}
                             type="password"
                             required
                             autoComplete="current-password"
@@ -81,10 +79,20 @@ export default function Login({ status, canResetPassword }: LoginProps) {
                             placeholder="Password"
                         />
                         <InputError id="password-error" role="alert" message={errors.password} />
+                        {canResetPassword && (
+                            <TextLink href={route('password.request')} className="ml-auto text-sm">
+                                Forgot password?
+                            </TextLink>
+                        )}
                     </div>
 
                     <div className="flex items-center space-x-3">
-                        <Checkbox id="remember" name="remember" checked={data.remember} onCheckedChange={(checked) => setData("remember", checked === true)} />
+                        <Checkbox
+                            id="remember"
+                            name="remember"
+                            checked={data.remember}
+                            onCheckedChange={(checked) => setData('remember', checked === true)}
+                        />
                         <Label htmlFor="remember">Remember me</Label>
                     </div>
 
@@ -95,14 +103,15 @@ export default function Login({ status, canResetPassword }: LoginProps) {
                 </div>
 
                 <div className="text-muted-foreground text-center text-sm">
-                    Don't have an account?{' '}
-                    <TextLink href={route('register')}>
-                        Sign up
-                    </TextLink>
+                    Don't have an account? <TextLink href={route('register')}>Sign up</TextLink>
                 </div>
             </form>
 
-            {status && <div role="status" className="mb-4 text-center text-sm font-medium text-green-700 dark:text-green-400">{status}</div>}
+            {status && (
+                <div role="status" className="mb-4 text-center text-sm font-medium text-green-700 dark:text-green-400">
+                    {status}
+                </div>
+            )}
         </AuthLayout>
     );
 }

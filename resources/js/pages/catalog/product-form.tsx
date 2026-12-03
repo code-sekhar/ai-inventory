@@ -1,8 +1,10 @@
 import { Errors } from '@/components/inventory-ui';
+import { SearchableSelect } from '@/components/searchable-select';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Field, PageHeading } from '@/components/workspace-ui';
 import AppLayout from '@/layouts/app-layout';
+import { SetupEditor } from '@/pages/catalog/setup';
 import { SharedData } from '@/types';
 import { CatalogOption, ProductData } from '@/types/inventory';
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
@@ -64,14 +66,13 @@ export default function ProductForm({
                 />
                 {Object.values(options).some((rows) => !rows.some((r) => r.is_active)) && (
                     <div className="bg-card rounded-lg border p-4 text-sm">
-                        Add active categories, brands and units before creating products.
+                        This catalog requires a category, brand and base unit. Add missing choices here, then continue without losing your product
+                        details.
                         <div className="mt-3 flex flex-wrap gap-3">
                             {['categories', 'brands', 'units']
                                 .filter((s) => workspace.permissions.includes(`catalog.${s}.manage`))
                                 .map((s) => (
-                                    <Link key={s} className="text-primary underline" href={route('catalog.index', { section: s })}>
-                                        {s}
-                                    </Link>
+                                    <SetupEditor key={s} section={s} />
                                 ))}
                         </div>
                     </div>
@@ -98,7 +99,7 @@ export default function ProductForm({
                         {input('sku', 'Unique SKU', false, true)}
                         {input('barcode', 'Barcode (optional)')}
                         <Field name="type" label="Product type" error={form.errors.type}>
-                            <select
+                            <SearchableSelect
                                 id="type"
                                 disabled={product?.has_history}
                                 className="bg-card h-10 rounded-md border px-3 text-sm"
@@ -114,7 +115,7 @@ export default function ProductForm({
                                 <option value="stock">Stock product</option>
                                 <option value="serial">Serial-tracked product</option>
                                 <option value="service">Non-stock service</option>
-                            </select>
+                            </SearchableSelect>
                         </Field>
                     </div>
                     <Field name="description" label="Description" error={form.errors.description}>
@@ -129,8 +130,13 @@ export default function ProductForm({
                         {(['category_id', 'brand_id', 'unit_id'] as const).map((key, index) => {
                             const rows = options[(['categories', 'brands', 'units'] as const)[index]];
                             return (
-                                <Field key={key} name={key} label={['Category', 'Brand', 'Base unit'][index]} error={form.errors[key]}>
-                                    <select
+                                <Field
+                                    key={key}
+                                    name={key}
+                                    label={['Category (required)', 'Brand (required)', 'Base unit (required)'][index]}
+                                    error={form.errors[key]}
+                                >
+                                    <SearchableSelect
                                         id={key}
                                         required
                                         disabled={key === 'unit_id' && product?.has_history}
@@ -146,7 +152,7 @@ export default function ProductForm({
                                                 {!r.is_active ? ' · Inactive' : ''}
                                             </option>
                                         ))}
-                                    </select>
+                                    </SearchableSelect>
                                 </Field>
                             );
                         })}

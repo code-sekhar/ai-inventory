@@ -3,7 +3,7 @@ import { Head, useForm } from '@inertiajs/react';
 import { LoaderCircle } from 'lucide-react';
 import { FormEventHandler } from 'react';
 
-import InputError from '@/components/input-error';
+import InputError, { focusFirstError } from '@/components/input-error';
 import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -17,16 +17,22 @@ export default function ForgotPassword({ status }: { status?: string }) {
 
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
-        if (processing) { return; }
+        if (processing) {
+            return;
+        }
 
-        post(route('password.email'));
+        post(route('password.email'), { onError: focusFirstError });
     };
 
     return (
         <AuthLayout title="Forgot password" description="Enter your email to receive a password reset link">
             <Head title="Forgot password" />
 
-            {status && <div role="status" className="mb-4 text-center text-sm font-medium text-green-700 dark:text-green-400">{status}</div>}
+            {status && (
+                <div role="status" className="mb-4 text-center text-sm font-medium text-green-700 dark:text-green-400">
+                    {status}
+                </div>
+            )}
 
             <div className="space-y-6">
                 <form aria-busy={processing} onSubmit={submit}>
@@ -35,7 +41,7 @@ export default function ForgotPassword({ status }: { status?: string }) {
                         <Input
                             id="email"
                             aria-invalid={!!errors.email}
-                            aria-describedby={errors.email ? "email-error" : undefined}
+                            aria-describedby={errors.email ? 'email-error' : undefined}
                             type="email"
                             name="email"
                             autoComplete="email"

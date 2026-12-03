@@ -36,7 +36,7 @@ class ServiceWorkflow
                     SalesAccess::fail('Request key belongs to different input.', 'request_key');
                 }
 
-return $this->scope->job($actor, $old->job_id, 'service.intake');
+                return $this->scope->job($actor, $old->job_id, 'service.intake');
             }
             $location = $this->stock->location($actor, (int) $data['location_id'], true);
             $this->scope->access->allow($actor, 'service.intake', $location->branch_id, true);
@@ -95,7 +95,7 @@ return $this->scope->job($actor, $old->job_id, 'service.intake');
                     if ($job->estimate_id !== $estimate->id || ServiceApproval::where('estimate_id', $estimate->id)->exists()) {
                         SalesAccess::fail('Approve or reject the current undecided estimate only.');
                     }ServiceApproval::create(['company_id' => $job->company_id, 'branch_id' => $job->branch_id, 'job_id' => $job->id, 'estimate_id' => $estimate->id, 'approved' => $data['approved'], 'channel' => $data['channel'], 'customer_name' => $data['customer_name'], 'note' => $data['reason'], 'recorded_at' => now(), ...$this->scope->access->actor($actor)]);
-                    $job->status = $data['approved'] ? 'Awaiting Parts' : 'Diagnosing';
+                    $job->status = $data['approved'] ? (collect($estimate->lines)->contains('kind', 'part') ? 'Awaiting Parts' : 'In Progress') : 'Diagnosing';
                     $job->qc = null;
                     break;
                 case 'qc':if ($job->status !== 'Quality Check') {
@@ -190,7 +190,7 @@ return $this->scope->job($actor, $old->job_id, 'service.intake');
                     ServicePhoto::create(['company_id' => $job->company_id, 'branch_id' => $job->branch_id, 'job_id' => $job->id, 'path' => $path, 'mime' => $file->getMimeType(), 'size' => $file->getSize(), ...$this->scope->access->actor($actor)]);
                 }
             });
-            Storage::disk('local')->delete(array_values(array_diff($paths,ServicePhoto::whereIn('path',$paths)->pluck('path')->all())));
+            Storage::disk('local')->delete(array_values(array_diff($paths, ServicePhoto::whereIn('path', $paths)->pluck('path')->all())));
 
             return $result;
         } catch (\Throwable $e) {

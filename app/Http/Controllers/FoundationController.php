@@ -23,6 +23,7 @@ use App\Models\StockLocation;
 use App\Models\SupplierPayment;
 use App\Notifications\CompanyInvitationNotification;
 use App\PermissionCatalog;
+use App\WorkspaceOverview;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -42,18 +43,20 @@ class FoundationController extends Controller
             $companies = $request->user()->companies()->get(['companies.id']);
             if ($companies->count() === 1) {
                 $request->session()->put('company_id', $companies->first()->id);
+
                 return to_route('dashboard');
             }
-            if ($companies->isEmpty() && $request->user()->hasPlatformAccess()) {
+            if ($companies->isEmpty() && $request->user()->hasPlatformAccess() && $request->query('workspace') !== 'start') {
                 return to_route('platform.dashboard');
             }
+
             return Inertia::render('dashboard', ['stats' => null, 'activity' => [], 'overview' => null]);
         }
         Gate::authorize('dashboard.view');
         $branches = $this->context->branches($request->user())->pluck('id');
 
         return Inertia::render('dashboard', [
-            'overview' => app(\App\WorkspaceOverview::class)->read($request),
+            'overview' => app(WorkspaceOverview::class)->read($request),
             'stats' => [
                 'branches' => $branches->count(),
                 'locations' => StockLocation::where('company_id', $this->context->id())->whereIn('branch_id', $branches)->count(),

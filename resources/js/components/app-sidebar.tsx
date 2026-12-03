@@ -109,18 +109,44 @@ export function AppSidebar() {
             <SidebarContent className="gap-6 pt-6">
                 {[
                     ['Overview', ['Overview']],
-                    ['Sell / POS', ['Point of sale', 'Sales invoices', 'Customer collections', 'Return credits', 'Manual refunds', 'Register sessions', 'Held carts']],
-                    ['Products & Stock', ['Products', 'Stock overview', 'Stock documents', 'Stock ledger', 'Serial identities', 'Categories', 'Brands', 'Units']],
+                    [
+                        'Sell / POS',
+                        [
+                            'Point of sale',
+                            'Sales invoices',
+                            'Customer collections',
+                            'Return credits',
+                            'Manual refunds',
+                            'Register sessions',
+                            'Held carts',
+                        ],
+                    ],
+                    [
+                        'Products & Stock',
+                        ['Products', 'Stock overview', 'Stock documents', 'Stock ledger', 'Serial identities', 'Categories', 'Brands', 'Units'],
+                    ],
                     ['Purchasing', ['Suppliers', 'Purchase orders', 'Goods receipts', 'Supplier bills', 'Supplier payments']],
                     ['Service & Repairs', ['Service jobs']],
                     ['Customers', ['Customers']],
                     ['Reports', ['Sales reports', 'Unpaid invoices', 'Low-stock report', 'Unpaid supplier bills', 'Service reports']],
-                    ['Team & Settings', ['Cash registers', 'Branches', 'Stock locations', 'Team members', 'Invitations', 'Roles & permissions', 'Company settings', 'Audit log']],
+                    [
+                        'Team & Settings',
+                        [
+                            'Cash registers',
+                            'Branches',
+                            'Stock locations',
+                            'Team members',
+                            'Invitations',
+                            'Roles & permissions',
+                            'Company settings',
+                            'Audit log',
+                        ],
+                    ],
                 ].map(([label, names]) => {
-                    const group = (names as string[]).flatMap(name => items.filter(item => item.title === name));
+                    const group = (names as string[]).flatMap((name) => items.filter((item) => item.title === name));
                     return group.length ? <NavMain key={String(label)} label={String(label)} items={group} /> : null;
                 })}
-                <NavMain label="Help" items={[{title:'Getting started',url:route('getting-started'),icon:List}]} />
+                <NavMain label="Help" items={[{ title: 'Getting started', url: route('getting-started'), icon: List }]} />
             </SidebarContent>
             <SidebarFooter className="border-t p-3">
                 {auth.can_access_platform && (

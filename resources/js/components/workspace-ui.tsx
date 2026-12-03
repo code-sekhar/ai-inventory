@@ -6,7 +6,7 @@ import { Label } from '@/components/ui/label';
 import { SharedData } from '@/types';
 import { Link, useForm, usePage } from '@inertiajs/react';
 import { ArrowDownUp, ChevronLeft, ChevronRight, LoaderCircle, Search, TriangleAlert } from 'lucide-react';
-import { FormEvent, ReactNode, useState } from 'react';
+import { cloneElement, FormEvent, isValidElement, ReactElement, ReactNode, useState } from 'react';
 
 export type Option = { id: number; name: string; permissions?: { name: string }[] };
 export type FoundationRecord = {
@@ -89,8 +89,13 @@ export function Field({ label, name, error, children }: { label: string; name: s
     return (
         <div className="grid gap-2">
             <Label htmlFor={name}>{label}</Label>
-            {children}
-            <InputError id={`${name}-error`} message={error} />
+            {isValidElement(children) && (children.props as { id?: string }).id === name
+                ? cloneElement(children as ReactElement<Record<string, unknown>>, {
+                      'aria-invalid': !!error,
+                      'aria-describedby': error ? `${name}-error` : undefined,
+                  })
+                : children}
+            <InputError id={`${name}-error`} role="alert" message={error} />
         </div>
     );
 }

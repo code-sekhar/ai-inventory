@@ -8,3 +8,10 @@ export default function InputError({ message, className = '', ...props }: HTMLAt
         </p>
     ) : null;
 }
+
+export function focusFirstError(errors: Record<string, string>) {
+    const name = Object.keys(errors)[0];
+    if (name) {
+        requestAnimationFrame(() => document.getElementById(name)?.focus());
+    }
+}

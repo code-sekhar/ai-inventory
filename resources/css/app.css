@@ -7,8 +7,7 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme {
-    --font-sans:
-        'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-sans: ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
 
     --radius-lg: var(--radius);
     --radius-md: calc(var(--radius) - 2px);
@@ -161,9 +160,9 @@
 :root {
     --background: #f6f7f9;
     --foreground: #17233b;
-    --primary: #df5b16;
+    --primary: #c2410c;
     --primary-foreground: #fff;
-    --ring: #df5b16;
+    --ring: #c2410c;
     --accent: #fff1e8;
     --accent-foreground: #b5420d;
     --muted: #f2f4f7;

@@ -2,7 +2,12 @@
 
 namespace App;
 
-use App\Models\{CashRegister, CustomerCollection, Product, PurchaseOrder, RegisterSession, SalesInvoice, ServiceJob, StockLocation, StockMovement};
+use App\Models\CustomerCollection;
+use App\Models\Product;
+use App\Models\PurchaseOrder;
+use App\Models\RegisterSession;
+use App\Models\SalesInvoice;
+use App\Models\StockLocation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 
@@ -32,7 +37,7 @@ class WorkspaceOverview
             $add('Gross customer dues', SalesAccess::total($scope(SalesInvoice::query())->where('state', 'posted'), 'outstanding'), route('sales.index', ['section' => 'receivables']), 'Unpaid invoices; unallocated customer credits are separate.');
         }
         if ($can('inventory.view')) {
-            $add('Low-stock product / locations', $this->inventory->balances($request, null, true)->total(), route('inventory.index', ['section' => 'low-stock']), 'Active products at or below their threshold, including zero stock.');
+            $add('Low-stock product / locations', $this->inventory->balances($request->duplicate([]), null, true)->total(), route('inventory.index', ['section' => 'low-stock']), 'Active products at or below their threshold, including zero stock.');
         }
         if ($can('purchases.view')) {
             $orders = $scope(PurchaseOrder::query())->where('state', 'confirmed')->whereHas('lines', fn ($q) => $q->whereColumn('received_quantity', '<', 'quantity'));
@@ -48,7 +53,7 @@ class WorkspaceOverview
         $setup = [];
         if ($can('company.manage') || $can('products.create')) {
             $step = function ($label, $done, $permission, $href, $help, $optional = false) use (&$setup, $can): void {
-                $setup[] = ['label' => $label, 'done' => (bool) $done, 'href' => $can($permission) ? $href : null, 'help' => $help, 'optional' => $optional];
+                $setup[] = ['label' => $label, 'done' => (bool) $done, 'href' => $can($permission) && ($permission !== 'products.create' || $can('products.view')) ? $href : null, 'help' => $help, 'optional' => $optional];
             };
             $step('Company profile', $company->name && $company->currency && $company->timezone, 'company.manage', route('workspace.index', ['section' => 'company']), 'Check your business name, currency and timezone. Contact details are optional.');
             $locations = $scope(StockLocation::query())->where('is_active', true)->whereHas('branch', fn ($q) => $q->where('is_active', true));
@@ -72,10 +77,11 @@ class WorkspaceOverview
         }
         $actions = [];
         foreach ([['Open POS', 'pos.use', route('pos.index')], ['Add product / service', 'products.create', route('products.create')], ['Receive goods', 'inventory.view', route('purchasing.index', ['section' => 'receipts'])], ['Receive device', 'service.intake', route('service.create')], ['My repair jobs', 'service.jobs.view', route('service.index')], ['Register sessions', 'registers.view', route('sales.index', ['section' => 'sessions'])]] as [$label, $permission, $href]) {
-            if ($can($permission)) {
+            if ($can($permission) && ($permission !== 'products.create' || $can('products.view'))) {
                 $actions[] = compact('label', 'href');
             }
         }
+
         return ['metrics' => $metrics, 'setup' => $setup, 'actions' => $actions, 'today' => Carbon::now($company->timezone)->toDateString(), 'timezone' => $company->timezone, 'currency' => $company->currency];
     }
 }

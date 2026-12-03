@@ -54,7 +54,7 @@ export default function PlatformLayout({ children, breadcrumbs = [] }: { childre
                     <SidebarMenu>
                         <SidebarMenuItem>
                             <SidebarMenuButton asChild>
-                                <Link href={route('dashboard')}>
+                                <Link href={route('dashboard', { workspace: 'start' })}>
                                     <ArrowLeft />
                                     <span>Company workspace</span>
                                 </Link>

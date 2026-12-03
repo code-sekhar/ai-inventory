@@ -569,7 +569,7 @@ export default function JobDetailPage({
                                     Job parts were already issued. Generic POS returns are blocked; posted service invoice correction is not supported
                                     here.
                                 </p>
-                                {can('collections.create') && (
+                                {invoice.outstanding !== '0.00' && can('collections.create') && can('collections.view') && (
                                     <Button asChild variant="outline" className="mt-3">
                                         <Link href={route('sales.create', { section: 'collections' })}>Record remaining collection</Link>
                                     </Button>
